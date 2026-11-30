@@ -11,16 +11,21 @@
  *   metadata:   object | null,   // extra context e.g. { count, range }
  * }
  */
-const sendResponse = (res, statusCode, message, { data = null, error = null, metadata = null } = {}) => {
-  const success = statusCode < 400;
-  return res.status(statusCode).json({
-    success,
+const sendResponse = (
+    res,
     statusCode,
     message,
-    data:     success ? (data ?? {}) : null,
-    error:    success ? null : (error ?? message),
-    metadata: metadata ?? null,
-  });
+    { data = null, error = null, metadata = null } = {}
+) => {
+    const success = statusCode < 400;
+    return res.status(statusCode).json({
+        success,
+        statusCode,
+        message,
+        data: success ? (data ?? {}) : null,
+        error: success ? null : (error ?? message),
+        metadata: metadata ?? null,
+    });
 };
 
 module.exports = sendResponse;

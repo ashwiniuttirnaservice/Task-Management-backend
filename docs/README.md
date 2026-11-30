@@ -4,14 +4,14 @@ Express + MongoDB REST API for the TaskPilot internal team management system.
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js |
-| Framework | Express |
-| Database | MongoDB via Mongoose |
-| Auth | JWT (httpOnly cookie) |
-| Validation | Zod |
-| Email | Nodemailer (Gmail) |
+| Layer      | Technology            |
+| ---------- | --------------------- |
+| Runtime    | Node.js               |
+| Framework  | Express               |
+| Database   | MongoDB via Mongoose  |
+| Auth       | JWT (httpOnly cookie) |
+| Validation | Zod                   |
+| Email      | Nodemailer (Gmail)    |
 
 ## Folder Structure
 
@@ -57,21 +57,21 @@ APP_URL=http://localhost:3000
 
 ## Packages
 
-| Package | Purpose |
-|---|---|
-| `express` | HTTP server and routing |
-| `mongoose` | MongoDB ODM |
-| `jsonwebtoken` | JWT signing and verification |
-| `cookie-parser` | Parse httpOnly cookies |
-| `cors` | Cross-origin request handling |
-| `dotenv` | Load `.env` variables |
-| `zod` | Request body/query validation |
-| `nodemailer` | Transactional email via Gmail |
-| `bcryptjs` | Installed; no longer used for hashing |
+| Package         | Purpose                               |
+| --------------- | ------------------------------------- |
+| `express`       | HTTP server and routing               |
+| `mongoose`      | MongoDB ODM                           |
+| `jsonwebtoken`  | JWT signing and verification          |
+| `cookie-parser` | Parse httpOnly cookies                |
+| `cors`          | Cross-origin request handling         |
+| `dotenv`        | Load `.env` variables                 |
+| `zod`           | Request body/query validation         |
+| `nodemailer`    | Transactional email via Gmail         |
+| `bcryptjs`      | Installed; no longer used for hashing |
 
 ## Scripts
 
-| Script | Purpose |
-|---|---|
-| `node scripts/seedAdmin.js` | Create the initial admin account |
+| Script                           | Purpose                                      |
+| -------------------------------- | -------------------------------------------- |
+| `node scripts/seedAdmin.js`      | Create the initial admin account             |
 | `node scripts/resetPasswords.js` | Migrate bcrypt hashes to plain-text defaults |

@@ -11,12 +11,12 @@ TaskPilot uses JWT stored in an httpOnly cookie. There is no Bearer token — th
 
 ## Cookie Options
 
-| Option | Value |
-|---|---|
+| Option     | Value                          |
+| ---------- | ------------------------------ |
 | `httpOnly` | `true` — not accessible via JS |
-| `secure` | `true` in production |
-| `sameSite` | `lax` |
-| `maxAge` | 7 days |
+| `secure`   | `true` in production           |
+| `sameSite` | `lax`                          |
+| `maxAge`   | 7 days                         |
 
 ## Middleware
 
@@ -34,9 +34,9 @@ router.post("/", protect, requireRole("admin"), createTask);
 
 ## Roles
 
-| Role | Access |
-|---|---|
-| `admin` | Full read/write across all resources |
+| Role       | Access                                      |
+| ---------- | ------------------------------------------- |
+| `admin`    | Full read/write across all resources        |
 | `employee` | Read own tasks only; can update task status |
 
 ## Logout

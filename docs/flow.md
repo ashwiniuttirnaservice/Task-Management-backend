@@ -108,13 +108,13 @@ Called from:
 
 ## 6. Email Triggers
 
-| Event | Trigger | Recipient |
-|---|---|---|
-| Member created (no password) | `sendWelcomeEmail` | workingEmail |
-| Member created (with password) | `sendPasswordEmail` | workingEmail |
-| Member password reset | `sendPasswordEmail` | workingEmail |
-| Assigned to project | `sendProjectAssignedEmail` | workingEmail |
-| Task assigned | `sendTaskAssignedEmail` | each assignedMember.workingEmail |
+| Event                          | Trigger                    | Recipient                        |
+| ------------------------------ | -------------------------- | -------------------------------- |
+| Member created (no password)   | `sendWelcomeEmail`         | workingEmail                     |
+| Member created (with password) | `sendPasswordEmail`        | workingEmail                     |
+| Member password reset          | `sendPasswordEmail`        | workingEmail                     |
+| Assigned to project            | `sendProjectAssignedEmail` | workingEmail                     |
+| Task assigned                  | `sendTaskAssignedEmail`    | each assignedMember.workingEmail |
 
 All email calls are **fire-and-forget** — they run after `sendResponse` so a failed email never breaks the API response.
 
@@ -143,12 +143,12 @@ Every response from `sendResponse` follows this shape:
 
 ```json
 {
-  "success": true,
-  "statusCode": 200,
-  "message": "Tasks fetched",
-  "data": { "tasks": [] },
-  "error": null,
-  "metadata": { "count": 0 }
+    "success": true,
+    "statusCode": 200,
+    "message": "Tasks fetched",
+    "data": { "tasks": [] },
+    "error": null,
+    "metadata": { "count": 0 }
 }
 ```
 

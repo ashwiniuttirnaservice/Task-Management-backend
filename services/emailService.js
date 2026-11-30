@@ -10,43 +10,42 @@
 
 const nodemailer = require("nodemailer");
 
-const isConfigured = () =>
-  Boolean(process.env.GMAIL_EMAIL && process.env.GMAIL_APP_PASSWORD);
+const isConfigured = () => Boolean(process.env.GMAIL_EMAIL && process.env.GMAIL_APP_PASSWORD);
 
 let _transport;
 function getTransport() {
-  if (!_transport) {
-    _transport = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.GMAIL_EMAIL,
-        pass: process.env.GMAIL_APP_PASSWORD,
-      },
-    });
-  }
-  return _transport;
+    if (!_transport) {
+        _transport = nodemailer.createTransport({
+            service: "gmail",
+            auth: {
+                user: process.env.GMAIL_EMAIL,
+                pass: process.env.GMAIL_APP_PASSWORD,
+            },
+        });
+    }
+    return _transport;
 }
 
 /** Internal send — guards, sends, returns result object. */
 async function send({ to, subject, html, text }) {
-  if (!isConfigured()) {
-    console.warn(`[Email] Not configured — skipped send to ${to} (${subject})`);
-    return { sent: 0, skipped: 1 };
-  }
-  try {
-    await getTransport().sendMail({
-      from: `"TaskPilot" <${process.env.GMAIL_EMAIL}>`,
-      to,
-      subject,
-      html,
-      text,
-    });
-    console.log(`[Email] Sent "${subject}" → ${to}`);
-    return { sent: 1, skipped: 0 };
-  } catch (err) {
-    console.error(`[Email] Failed to send "${subject}" → ${to}:`, err.message);
-    return { sent: 0, skipped: 0, error: err.message };
-  }
+    if (!isConfigured()) {
+        console.warn(`[Email] Not configured — skipped send to ${to} (${subject})`);
+        return { sent: 0, skipped: 1 };
+    }
+    try {
+        await getTransport().sendMail({
+            from: `"TaskPilot" <${process.env.GMAIL_EMAIL}>`,
+            to,
+            subject,
+            html,
+            text,
+        });
+        console.log(`[Email] Sent "${subject}" → ${to}`);
+        return { sent: 1, skipped: 0 };
+    } catch (err) {
+        console.error(`[Email] Failed to send "${subject}" → ${to}:`, err.message);
+        return { sent: 0, skipped: 0, error: err.message };
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -58,12 +57,12 @@ async function send({ to, subject, html, text }) {
  * Future use: welcome email with login link.
  */
 async function sendWelcomeEmail({ name, workingEmail }) {
-  if (!workingEmail) return { sent: 0, skipped: 1 };
-  const appUrl = process.env.APP_URL || "http://localhost:3000";
-  return send({
-    to:      workingEmail,
-    subject: "Welcome to TaskPilot!",
-    html: `
+    if (!workingEmail) return { sent: 0, skipped: 1 };
+    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    return send({
+        to: workingEmail,
+        subject: "Welcome to TaskPilot!",
+        html: `
       <h2>Hi ${name}, welcome to TaskPilot 👋</h2>
       <p>Your account has been set up. You'll receive a separate email with login credentials once auth is live.</p>
       <p>
@@ -72,8 +71,8 @@ async function sendWelcomeEmail({ name, workingEmail }) {
         </a>
       </p>
     `,
-    text: `Hi ${name}, welcome to TaskPilot! Visit: ${appUrl}`,
-  });
+        text: `Hi ${name}, welcome to TaskPilot! Visit: ${appUrl}`,
+    });
 }
 
 /**
@@ -81,18 +80,18 @@ async function sendWelcomeEmail({ name, workingEmail }) {
  * Future use: notify them of the new project.
  */
 async function sendProjectAssignedEmail({ name, workingEmail, projectName }) {
-  if (!workingEmail) return { sent: 0, skipped: 1 };
-  return send({
-    to:      workingEmail,
-    subject: `You've been assigned to "${projectName}" on TaskPilot`,
-    html: `
+    if (!workingEmail) return { sent: 0, skipped: 1 };
+    return send({
+        to: workingEmail,
+        subject: `You've been assigned to "${projectName}" on TaskPilot`,
+        html: `
       <h2>New project assignment</h2>
       <p>Hi ${name},</p>
       <p>You have been assigned to the project <strong>${projectName}</strong>.</p>
       <p>Log in to TaskPilot to view your tasks.</p>
     `,
-    text: `Hi ${name}, you've been assigned to project "${projectName}" on TaskPilot.`,
-  });
+        text: `Hi ${name}, you've been assigned to project "${projectName}" on TaskPilot.`,
+    });
 }
 
 /**
@@ -100,32 +99,32 @@ async function sendProjectAssignedEmail({ name, workingEmail, projectName }) {
  * Future use: notify them of the new task.
  */
 async function sendTaskAssignedEmail({ employeeName, workingEmail, taskTitle, deadline }) {
-  if (!workingEmail) return { sent: 0, skipped: 1 };
-  return send({
-    to:      workingEmail,
-    subject: `New task assigned: "${taskTitle}"`,
-    html: `
+    if (!workingEmail) return { sent: 0, skipped: 1 };
+    return send({
+        to: workingEmail,
+        subject: `New task assigned: "${taskTitle}"`,
+        html: `
       <h2>You have a new task</h2>
       <p>Hi ${employeeName},</p>
       <p>A new task has been assigned to you: <strong>${taskTitle}</strong></p>
       ${deadline ? `<p><strong>Deadline:</strong> ${deadline}</p>` : ""}
       <p>Log in to TaskPilot to view the full details.</p>
     `,
-    text: `Hi ${employeeName}, new task assigned: "${taskTitle}"${deadline ? ` — deadline: ${deadline}` : ""}.`,
-  });
+        text: `Hi ${employeeName}, new task assigned: "${taskTitle}"${deadline ? ` — deadline: ${deadline}` : ""}.`,
+    });
 }
 
 /**
  * Called when an admin sets or resets a member's login password.
  */
 async function sendPasswordEmail({ name, workingEmail, password, isNew }) {
-  if (!workingEmail) return { sent: 0, skipped: 1 };
-  const appUrl = process.env.APP_URL || "http://localhost:3000";
-  const action = isNew ? "created" : "updated";
-  return send({
-    to:      workingEmail,
-    subject: `Your TaskPilot login password has been ${action}`,
-    html: `
+    if (!workingEmail) return { sent: 0, skipped: 1 };
+    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const action = isNew ? "created" : "updated";
+    return send({
+        to: workingEmail,
+        subject: `Your TaskPilot login password has been ${action}`,
+        html: `
       <h2>Hi ${name},</h2>
       <p>Your TaskPilot login password has been <strong>${action}</strong> by an admin.</p>
       <p>
@@ -139,14 +138,14 @@ async function sendPasswordEmail({ name, workingEmail, password, isNew }) {
       </p>
       <p style="color:#6b7280;font-size:12px;">If you did not expect this, please contact your admin.</p>
     `,
-    text: `Hi ${name}, your TaskPilot password has been ${action}.\nEmail: ${workingEmail}\nPassword: ${password}\nLogin: ${appUrl}/login`,
-  });
+        text: `Hi ${name}, your TaskPilot password has been ${action}.\nEmail: ${workingEmail}\nPassword: ${password}\nLogin: ${appUrl}/login`,
+    });
 }
 
 module.exports = {
-  isConfigured,
-  sendWelcomeEmail,
-  sendProjectAssignedEmail,
-  sendTaskAssignedEmail,
-  sendPasswordEmail,
+    isConfigured,
+    sendWelcomeEmail,
+    sendProjectAssignedEmail,
+    sendTaskAssignedEmail,
+    sendPasswordEmail,
 };
