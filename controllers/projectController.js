@@ -1,13 +1,13 @@
 const Project = require("../models/Project");
-const TeamMember = require("../models/TeamMember");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const sendResponse = require("../utils/response");
 const STATUS = require("../utils/statusCodes");
 const validate = require("../utils/validate");
+const { buildResourcesFromRequest, cleanupTempFiles } = require("../utils/resourceUpload");
 const { isValidObjectId } = require("mongoose");
 const { createProjectSchema, updateProjectSchema } = require("../validators/schemas");
-const emailService = require("../services/emailService");
+const emailService = require("../services/zeptoemailService");
 
 const MEMBER_FIELDS = "name workingEmail _id";
 
@@ -33,7 +33,6 @@ exports.createProject = asyncHandler(async (req, res) => {
     const payload = validate(createProjectSchema, req.body);
     const project = await (await Project.create(payload)).populate("members", MEMBER_FIELDS);
     sendResponse(res, STATUS.CREATED, "Project created", { data: { project } });
-    // notify all assigned members (fire-and-forget)
     for (const member of project.members) {
         emailService.sendProjectAssignedEmail({
             name: member.name,
@@ -54,7 +53,6 @@ exports.updateProject = asyncHandler(async (req, res) => {
         runValidators: true,
     }).populate("members", MEMBER_FIELDS);
     sendResponse(res, STATUS.OK, "Project updated", { data: { project } });
-    // notify only newly added members (fire-and-forget)
     if (payload.members) {
         const beforeIds = before.members.map((id) => id.toString());
         const added = project.members.filter((m) => !beforeIds.includes(m._id.toString()));
@@ -74,4 +72,49 @@ exports.deleteProject = asyncHandler(async (req, res) => {
     const project = await Project.findByIdAndDelete(req.params.id);
     if (!project) throw AppError.notFound("Project not found");
     sendResponse(res, STATUS.OK, "Project deleted");
+});
+
+// POST /api/projects/:id/resources   (multipart/form-data)
+// fields: files (0..10), title, type, category, description, url
+exports.addResources = asyncHandler(async (req, res) => {
+    const files = req.files || [];
+    try {
+        if (!isValidObjectId(req.params.id)) throw AppError.badRequest("Invalid project ID");
+        const project = await Project.findById(req.params.id);
+        if (!project) throw AppError.notFound("Project not found");
+
+        const newResources = await buildResourcesFromRequest({
+            files,
+            body: req.body,
+        });
+
+        project.resources.push(...newResources);
+        await project.save();
+
+        const added = project.resources.slice(-newResources.length);
+        sendResponse(res, STATUS.CREATED, "Resources added", {
+            data: { resources: added },
+            metadata: { count: added.length },
+        });
+    } catch (err) {
+        cleanupTempFiles(files);
+        throw err;
+    }
+});
+
+// DELETE /api/projects/:id/resources/:resourceId
+exports.removeResource = asyncHandler(async (req, res) => {
+    const { id, resourceId } = req.params;
+    if (!isValidObjectId(id)) throw AppError.badRequest("Invalid project ID");
+    if (!isValidObjectId(resourceId)) throw AppError.badRequest("Invalid resource ID");
+
+    const project = await Project.findById(id);
+    if (!project) throw AppError.notFound("Project not found");
+
+    const resource = project.resources.id(resourceId);
+    if (!resource) throw AppError.notFound("Resource not found");
+
+    resource.deleteOne();
+    await project.save();
+    sendResponse(res, STATUS.OK, "Resource removed");
 });

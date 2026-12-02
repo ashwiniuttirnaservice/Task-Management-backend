@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { protect, requireRole } = require("../middleware/authMiddleware");
+const upload = require("../middleware/upload");
 
 const {
     getTasks,
@@ -12,6 +13,8 @@ const {
     deleteAllTasks,
     getStatsSummary,
     getReport,
+    addResources,
+    removeResource,
 } = require("../controllers/taskController");
 
 const admin = requireRole("admin");
@@ -33,5 +36,9 @@ router.post("/", admin, createTask);
 router.delete("/", admin, deleteAllTasks);
 router.put("/:id", admin, updateTask);
 router.delete("/:id", admin, deleteTask);
+
+// Attachments: links + files (image / pdf / video / excel / docs) — admin only
+router.post("/:id/resources", admin, upload.array("taskFiles", 10), addResources);
+router.delete("/:id/resources/:resourceId", admin, removeResource);
 
 module.exports = router;

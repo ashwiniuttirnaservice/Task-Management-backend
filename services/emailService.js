@@ -34,7 +34,7 @@ async function send({ to, subject, html, text }) {
     }
     try {
         await getTransport().sendMail({
-            from: `"TaskPilot" <${process.env.GMAIL_EMAIL}>`,
+            from: `"Uttirna-TaskPilot" <${process.env.GMAIL_EMAIL}>`,
             to,
             subject,
             html,
@@ -58,20 +58,20 @@ async function send({ to, subject, html, text }) {
  */
 async function sendWelcomeEmail({ name, workingEmail }) {
     if (!workingEmail) return { sent: 0, skipped: 1 };
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const appUrl = process.env.APP_URL || "https://task.uttirna.in";
     return send({
         to: workingEmail,
-        subject: "Welcome to TaskPilot!",
+        subject: "Welcome to Uttirna-TaskPilot!",
         html: `
-      <h2>Hi ${name}, welcome to TaskPilot 👋</h2>
+      <h2>Hi ${name}, welcome to Uttirna-TaskPilot 👋</h2>
       <p>Your account has been set up. You'll receive a separate email with login credentials once auth is live.</p>
       <p>
         <a href="${appUrl}" style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;">
-          Open TaskPilot
+          Open Uttirna-TaskPilot
         </a>
       </p>
     `,
-        text: `Hi ${name}, welcome to TaskPilot! Visit: ${appUrl}`,
+        text: `Hi ${name}, welcome to Uttirna-TaskPilot! Visit: ${appUrl}`,
     });
 }
 
@@ -83,14 +83,14 @@ async function sendProjectAssignedEmail({ name, workingEmail, projectName }) {
     if (!workingEmail) return { sent: 0, skipped: 1 };
     return send({
         to: workingEmail,
-        subject: `You've been assigned to "${projectName}" on TaskPilot`,
+        subject: `You've been assigned to "${projectName}" on  Uttirna-TaskPilot`,
         html: `
       <h2>New project assignment</h2>
       <p>Hi ${name},</p>
       <p>You have been assigned to the project <strong>${projectName}</strong>.</p>
-      <p>Log in to TaskPilot to view your tasks.</p>
+      <p>Log in to Uttirna-TaskPilot to view your tasks.</p>
     `,
-        text: `Hi ${name}, you've been assigned to project "${projectName}" on TaskPilot.`,
+        text: `Hi ${name}, you've been assigned to project "${projectName}" on Uttirna-TaskPilot.`,
     });
 }
 
@@ -108,7 +108,7 @@ async function sendTaskAssignedEmail({ employeeName, workingEmail, taskTitle, de
       <p>Hi ${employeeName},</p>
       <p>A new task has been assigned to you: <strong>${taskTitle}</strong></p>
       ${deadline ? `<p><strong>Deadline:</strong> ${deadline}</p>` : ""}
-      <p>Log in to TaskPilot to view the full details.</p>
+      <p>Log in to Uttirna-TaskPilot to view the full details.</p>
     `,
         text: `Hi ${employeeName}, new task assigned: "${taskTitle}"${deadline ? ` — deadline: ${deadline}` : ""}.`,
     });
@@ -119,26 +119,26 @@ async function sendTaskAssignedEmail({ employeeName, workingEmail, taskTitle, de
  */
 async function sendPasswordEmail({ name, workingEmail, password, isNew }) {
     if (!workingEmail) return { sent: 0, skipped: 1 };
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const appUrl = process.env.APP_URL || "https://task.uttirna.in";
     const action = isNew ? "created" : "updated";
     return send({
         to: workingEmail,
-        subject: `Your TaskPilot login password has been ${action}`,
+        subject: `Your Uttirna-TaskPilot login password has been ${action}`,
         html: `
       <h2>Hi ${name},</h2>
-      <p>Your TaskPilot login password has been <strong>${action}</strong> by an admin.</p>
+      <p>Your Uttirna-TaskPilot login password has been <strong>${action}</strong> by an admin.</p>
       <p>
         <strong>Email:</strong> ${workingEmail}<br/>
         <strong>Password:</strong> <code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;">${password}</code>
       </p>
       <p>
         <a href="${appUrl}/login" style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;">
-          Log in to TaskPilot
+          Log in to Uttirna-TaskPilot
         </a>
       </p>
       <p style="color:#6b7280;font-size:12px;">If you did not expect this, please contact your admin.</p>
     `,
-        text: `Hi ${name}, your TaskPilot password has been ${action}.\nEmail: ${workingEmail}\nPassword: ${password}\nLogin: ${appUrl}/login`,
+        text: `Hi ${name}, your Uttirna-TaskPilot password has been ${action}.\nEmail: ${workingEmail}\nPassword: ${password}\nLogin: ${appUrl}/login`,
     });
 }
 

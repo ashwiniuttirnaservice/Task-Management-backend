@@ -6,7 +6,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const sendResponse = require("../utils/response");
 const STATUS = require("../utils/statusCodes");
 const validate = require("../utils/validate");
-const emailService = require("../services/emailService");
+const emailService = require("../services/zeptoemailService");
 const { createMemberSchema, updateMemberSchema } = require("../validators/schemas");
 
 function isValidObjectId(id) {

@@ -10,7 +10,53 @@ const objectIdStr = z
     .trim()
     .regex(/^[a-f\d]{24}$/i, "Invalid ObjectId");
 
-/* ---- task schemas ---- */
+const optStr = z.preprocess((v) => (v == null ? "" : v), z.string().trim());
+
+/* ---- shared resource (attachment) schema: used by tasks AND projects ----
+   NOTE: must be defined BEFORE the task/project schemas that use it. */
+const resourceSchema = z.object({
+    // present only when editing an already-saved resource
+    _id: z
+        .string()
+        .trim()
+        .optional()
+        .transform((v) => v || undefined),
+    title: optStr,
+    type: z.preprocess(
+        (v) => v ?? "other",
+        z.enum([
+            "repository",
+            "document",
+            "deployment",
+            "design",
+            "reference",
+            "image",
+            "pdf",
+            "video",
+            "excel",
+            "link",
+            "other",
+        ])
+    ),
+    category: optStr,
+    source: z.preprocess((v) => v ?? "link", z.enum(["link", "upload"])),
+    url: z.preprocess(
+        (v) => (v == null ? "" : v),
+        z.string().trim().url("Enter a valid URL").or(z.literal(""))
+    ),
+    description: optStr,
+    // file metadata (set by the upload endpoint, echoed back when editing)
+    fileName: optStr,
+    mimeType: optStr,
+    size: z.preprocess(
+        (v) => (typeof v === "number" && !Number.isNaN(v) ? v : 0),
+        z.number().min(0)
+    ),
+});
+
+/* ---- task schemas ----
+   startTime / endTime are REQUIRED: the Task model marks them required, so letting
+   "" through here made Mongoose reject the save after validation had passed. */
 exports.createTaskSchema = z
     .object({
         assignedMembers: z.array(objectIdStr).min(1, "Assign at least one member"),
@@ -21,21 +67,18 @@ exports.createTaskSchema = z
         status: z.enum(["Pending", "In Progress", "Completed"]).optional().default("Pending"),
         startDate: dateStr,
         deadline: dateStr,
-        startTime: timeStr.or(z.literal("")).optional().default(""),
-        endTime: timeStr.or(z.literal("")).optional().default(""),
+        startTime: timeStr,
+        endTime: timeStr,
+        resources: z.array(resourceSchema).optional().default([]),
     })
     .refine((v) => v.deadline >= v.startDate, {
         message: "Deadline cannot be earlier than the start date",
         path: ["deadline"],
     })
-    .refine(
-        (v) =>
-            !(v.startDate === v.deadline && v.startTime && v.endTime && v.endTime <= v.startTime),
-        {
-            message: "End time must be after start time",
-            path: ["endTime"],
-        }
-    );
+    .refine((v) => !(v.startDate === v.deadline && v.endTime <= v.startTime), {
+        message: "End time must be after start time",
+        path: ["endTime"],
+    });
 
 exports.updateTaskSchema = z
     .object({
@@ -49,6 +92,7 @@ exports.updateTaskSchema = z
         deadline: dateStr.optional(),
         startTime: timeStr.optional(),
         endTime: timeStr.optional(),
+        resources: z.array(resourceSchema).optional(),
     })
     .refine((v) => !v.startDate || !v.deadline || v.deadline >= v.startDate, {
         message: "Deadline cannot be earlier than the start date",
@@ -68,37 +112,56 @@ exports.updateTaskSchema = z
     );
 
 exports.updateStatusSchema = z.object({
+    // `message` works in both zod v3 and v4 (errorMap was removed in v4)
     status: z.enum(["Pending", "In Progress", "Completed"], {
-        errorMap: () => ({ message: "Status must be Pending, In Progress or Completed" }),
+        message: "Status must be Pending, In Progress or Completed",
     }),
 });
 
 /* ---- query param schemas ---- */
+// "a,b,c" -> ["a","b","c"] (undefined when empty)
+const splitCsv = (v) =>
+    v
+        ? String(v)
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+        : undefined;
+
 exports.taskQuerySchema = z.object({
-    member: objectIdStr.optional(),
-    project: z.string().trim().optional(),
-    priority: z.enum(["High", "Medium", "Low"]).optional(),
-    status: z.enum(["Pending", "In Progress", "Completed"]).optional(),
+    // multi-select team members: ?members=id1,id2
+    members: z.string().optional().transform(splitCsv).pipe(z.array(objectIdStr).optional()),
+    // multi-select projects: ?projects=<encodeURIComponent(name)>,<...>
+    // each name is URI-encoded by the client so a comma inside a name can't split it
+    projects: z
+        .string()
+        .optional()
+        .transform((v) =>
+            splitCsv(v)?.map((s) => {
+                try {
+                    return decodeURIComponent(s);
+                } catch {
+                    return s;
+                }
+            })
+        ),
+    // filter by whether the ASSIGNED member is active or inactive
+    memberStatus: z.enum(["active", "inactive"]).optional(),
+    // multi-select: ?priority=High,Low  (a single value still works)
+    priority: z
+        .string()
+        .optional()
+        .transform(splitCsv)
+        .pipe(z.array(z.enum(["High", "Medium", "Low"])).optional()),
+    status: z
+        .string()
+        .optional()
+        .transform(splitCsv)
+        .pipe(z.array(z.enum(["Pending", "In Progress", "Completed"])).optional()),
     search: z.string().trim().optional(),
 });
 
 /* ---- project schemas ---- */
-const optStr = z.preprocess((v) => (v == null ? "" : v), z.string().trim());
-
-const resourceSchema = z.object({
-    title: optStr,
-    type: z.preprocess(
-        (v) => v ?? "other",
-        z.enum(["repository", "document", "deployment", "design", "reference", "other"])
-    ),
-    category: optStr,
-    url: z.preprocess(
-        (v) => (v == null ? "" : v),
-        z.string().trim().url("Enter a valid URL").or(z.literal(""))
-    ),
-    description: optStr,
-});
-
 exports.createProjectSchema = z.object({
     name: z.string().trim().min(1, "Project name is required"),
     description: optStr,

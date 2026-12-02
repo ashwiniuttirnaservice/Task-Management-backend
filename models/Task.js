@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { resourceSchema } = require("./resourceSchema");
 
 const TaskSchema = new mongoose.Schema(
     {
@@ -54,6 +55,8 @@ const TaskSchema = new mongoose.Schema(
             type: String,
             required: [true, "End time is required"],
         },
+        // Attachments: links + uploaded files (image / pdf / video / excel / docs)
+        resources: { type: [resourceSchema], default: [] },
     },
     { timestamps: true }
 );

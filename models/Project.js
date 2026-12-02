@@ -1,19 +1,5 @@
 const mongoose = require("mongoose");
-
-const resourceSchema = new mongoose.Schema(
-    {
-        title: { type: String, trim: true, default: "" },
-        type: {
-            type: String,
-            enum: ["repository", "document", "deployment", "design", "reference", "other"],
-            default: "other",
-        },
-        category: { type: String, trim: true, default: "" },
-        url: { type: String, trim: true, default: "" },
-        description: { type: String, trim: true, default: "" },
-    },
-    { _id: true }
-);
+const { resourceSchema, RESOURCE_TYPES } = require("./resourceSchema");
 
 const projectSchema = new mongoose.Schema(
     {
@@ -37,3 +23,4 @@ const projectSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Project", projectSchema);
+module.exports.RESOURCE_TYPES = RESOURCE_TYPES;
