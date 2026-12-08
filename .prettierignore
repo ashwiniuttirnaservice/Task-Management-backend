@@ -1,1 +1,6 @@
 node_modules
+dist
+uploads
+*.min.js
+*.lock
+package-lock.json
