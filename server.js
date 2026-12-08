@@ -15,7 +15,7 @@ const STATUS = require("./utils/statusCodes");
 const app = express();
 
 // ---- Middleware ----
-app.use(morgan(":method :url"));
+app.use(morgan(":method :url :status"));
 const allowedOrigins = (process.env.CLIENT_ORIGIN || "https://task.uttirna.in")
     .split(",")
     .map((o) => o.trim());
