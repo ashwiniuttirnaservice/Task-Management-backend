@@ -7,6 +7,7 @@ const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const teamRoutes = require("./routes/teamRoutes");
 const projectRoutes = require("./routes/projectRoutes");
+const morgan = require("morgan");
 const AppError = require("./utils/AppError");
 const sendResponse = require("./utils/response");
 const STATUS = require("./utils/statusCodes");
@@ -14,6 +15,7 @@ const STATUS = require("./utils/statusCodes");
 const app = express();
 
 // ---- Middleware ----
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 const allowedOrigins = (process.env.CLIENT_ORIGIN || "https://task.uttirna.in")
     .split(",")
     .map((o) => o.trim());
