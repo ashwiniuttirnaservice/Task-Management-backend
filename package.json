@@ -9,7 +9,7 @@
         "dev": "nodemon server.js",
         "seed": "node seed.js",
         "format": "prettier --write .",
-        "seedAdmin": "node seedAdmin.js"
+        "seedAdmin": "node scripts/seedAdmin.js"
     },
     "dependencies": {
         "axios": "^1.21.1",
