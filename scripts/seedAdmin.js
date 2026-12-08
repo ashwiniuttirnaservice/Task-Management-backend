@@ -67,7 +67,7 @@ async function run() {
         console.error("[Seed] Passwords do not match.");
         process.exit(1);
     }
-    if (password.length < 6) {
+    if (password.length < 4) {
         console.error("[Seed] Password must be at least 6 characters.");
         process.exit(1);
     }
