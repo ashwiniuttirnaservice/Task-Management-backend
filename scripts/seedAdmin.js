@@ -1,34 +1,97 @@
 /**
  * Seeds the admin TeamMember (the login account).
- * Safe to re-run — skips if admin@uttirna.in already exists.
+ * Prompts for name, working email, and password interactively.
+ * Safe to re-run — skips if that email already exists.
  * Run with: node scripts/seedAdmin.js
  */
 
 require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") });
 const mongoose = require("mongoose");
+const readline = require("readline");
 const TeamMember = require("../models/TeamMember");
 
-async function run() {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log("[Seed] Connected to MongoDB");
+function prompt(rl, question) {
+    return new Promise((resolve) => rl.question(question, resolve));
+}
 
-    const existing = await TeamMember.findOne({ workingEmail: "admin@uttirna.in" });
+function promptPassword(question) {
+    return new Promise((resolve) => {
+        process.stdout.write(question);
+        process.stdin.setRawMode(true);
+        process.stdin.resume();
+        process.stdin.setEncoding("utf8");
+
+        let password = "";
+        function handler(ch) {
+            ch = ch.toString();
+            if (ch === "\n" || ch === "\r" || ch === "\u0003") {
+                process.stdin.setRawMode(false);
+                process.stdin.pause();
+                process.stdin.removeListener("data", handler);
+                process.stdout.write("\n");
+                resolve(password);
+            } else if (ch === "\u007f") {
+                if (password.length > 0) {
+                    password = password.slice(0, -1);
+                    process.stdout.clearLine(0);
+                    process.stdout.cursorTo(0);
+                    process.stdout.write(question + "*".repeat(password.length));
+                }
+            } else {
+                password += ch;
+                process.stdout.write("*");
+            }
+        }
+        process.stdin.on("data", handler);
+    });
+}
+
+async function run() {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+    console.log("\n[Seed] Admin Account Setup\n");
+
+    const name = (await prompt(rl, "  Name          : ")).trim();
+    const workingEmail = (await prompt(rl, "  Working Email : ")).trim();
+    rl.close();
+
+    if (!name || !workingEmail) {
+        console.error("[Seed] Name and email are required.");
+        process.exit(1);
+    }
+
+    const password = await promptPassword("  Password      : ");
+    const confirm  = await promptPassword("  Confirm       : ");
+
+    if (password !== confirm) {
+        console.error("[Seed] Passwords do not match.");
+        process.exit(1);
+    }
+    if (password.length < 6) {
+        console.error("[Seed] Password must be at least 6 characters.");
+        process.exit(1);
+    }
+
+    await mongoose.connect(process.env.MONGODB_URI);
+    console.log("\n[Seed] Connected to MongoDB");
+
+    const existing = await TeamMember.findOne({ workingEmail });
     if (existing) {
-        console.log("[Seed] Admin already exists — skipping.");
+        console.log(`[Seed] Admin with email "${workingEmail}" already exists — skipping.`);
         return;
     }
 
     await TeamMember.create({
-        name: "Admin",
-        workingEmail: "admin@uttirna.in",
-        password: "admin123", // hashed by pre-save hook
+        name,
+        workingEmail,
+        password, // hashed by pre-save hook
         role: "admin",
         position: "fullStack",
         projects: [],
         isActive: true,
     });
 
-    console.log("[Seed] Admin created → admin@uttirna.in / admin123");
+    console.log(`[Seed] Admin created → ${workingEmail}`);
 }
 
 run()
