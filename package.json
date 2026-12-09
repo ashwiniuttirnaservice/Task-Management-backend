@@ -9,6 +9,8 @@
         "dev": "nodemon server.js",
         "seed": "node seed.js",
         "format": "prettier --write .",
+        "deploy": "bash deploy.sh",
+        "deploy:clean": "bash deploy.sh --clean",
         "seedAdmin": "node scripts/seedAdmin.js"
     },
     "dependencies": {
