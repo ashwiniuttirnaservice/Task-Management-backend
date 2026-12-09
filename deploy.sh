@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# deploy.sh — pull, install and restart the Express API
+# Usage: bash deploy.sh [--clean]
+#   --clean   wipe node_modules before installing (use when deps are broken)
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+CLEAN=false
+for arg in "$@"; do
+    [[ "$arg" == "--clean" ]] && CLEAN=true
+done
+
+log()  { echo -e "\n\033[1;34m[deploy]\033[0m $*"; }
+ok()   { echo -e "\033[1;32m  ✔\033[0m  $*"; }
+warn() { echo -e "\033[1;33m  !\033[0m  $*"; }
+die()  { echo -e "\033[1;31m  ✖\033[0m  $*" >&2; exit 1; }
+
+# ── 1. Pull latest code ───────────────────────────────────────────────────────
+log "Pulling latest code..."
+git fetch origin
+LOCAL=$(git rev-parse HEAD)
+REMOTE=$(git rev-parse "@{u}" 2>/dev/null || echo "")
+
+if [[ -z "$REMOTE" ]]; then
+    warn "No upstream branch set — skipping pull."
+elif [[ "$LOCAL" == "$REMOTE" ]]; then
+    ok "Already up to date ($LOCAL)."
+else
+    git pull --ff-only || die "git pull failed. Resolve conflicts manually then re-run."
+    ok "Pulled to $(git rev-parse --short HEAD)."
+fi
+
+# ── 2. Env file check ─────────────────────────────────────────────────────────
+log "Checking .env..."
+if [[ ! -f ".env" ]]; then
+    if [[ -f ".env.example" ]]; then
+        cp .env.example .env
+        warn ".env was missing — copied from .env.example. Fill in real values before continuing."
+        exit 1
+    else
+        die ".env not found and no .env.example to copy from."
+    fi
+fi
+
+# Warn on common missing vars
+for VAR in MONGODB_URI JWT_SECRET PORT; do
+    if ! grep -qE "^${VAR}=.+" .env 2>/dev/null; then
+        warn "${VAR} is not set in .env."
+    fi
+done
+ok ".env present."
+
+# ── 3. Clean node_modules if requested or broken ─────────────────────────────
+MODULE_OK=true
+node -e "require('./node_modules/express')" 2>/dev/null || MODULE_OK=false
+
+if [[ "$CLEAN" == true ]]; then
+    log "Clean flag set — removing node_modules..."
+    rm -rf node_modules
+    ok "Removed node_modules."
+elif [[ "$MODULE_OK" == false ]]; then
+    warn "node_modules appears broken — removing and reinstalling automatically."
+    rm -rf node_modules
+fi
+
+# ── 4. Install dependencies ───────────────────────────────────────────────────
+log "Installing dependencies..."
+npm ci --prefer-offline 2>/dev/null || npm ci
+ok "Dependencies installed."
+
+# ── 5. Restart the process ───────────────────────────────────────────────────
+log "Restarting API..."
+
+if command -v pm2 &>/dev/null; then
+    APP_NAME="taskpilot-api"
+    if pm2 describe "$APP_NAME" &>/dev/null; then
+        pm2 reload "$APP_NAME" --update-env
+        ok "Reloaded pm2 process '$APP_NAME'."
+    else
+        pm2 start server.js --name "$APP_NAME"
+        pm2 save
+        ok "Started new pm2 process '$APP_NAME'."
+    fi
+else
+    warn "pm2 not found. Run manually: node server.js"
+    warn "Install pm2 for zero-downtime restarts: npm i -g pm2"
+fi
+
+log "API deploy done."
