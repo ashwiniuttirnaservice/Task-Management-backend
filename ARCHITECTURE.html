@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uttirna TaskPilot — Frontend + API Flow</title>
+<style>
+  :root {
+    --bg: #0d0f18;
+    --surface: #13161f;
+    --border: #1f2233;
+    --text: #dde1f0;
+    --muted: #7a82a0;
+    --blue: #5b82f5;
+    --teal: #4ec9b0;
+    --orange: #e09a4f;
+    --purple: #b87af7;
+    --red: #f07070;
+    --green: #5ec97a;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f5fa; --surface: #ffffff; --border: #d0d4e8;
+      --text: #1a1d2e; --muted: #5c6480; --blue: #2d5fd4;
+      --teal: #0d8c74; --orange: #b06000; --purple: #7c3aed;
+      --red: #c03030; --green: #1a8a40; color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; padding: 28px 20px 60px; }
+  h1 { font-size: 1rem; font-weight: 700; margin-bottom: 2px; }
+  .sub { font-size: .75rem; color: var(--muted); margin-bottom: 28px; }
+  h2 { font-size: .78rem; font-weight: 600; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin: 32px 0 10px; }
+  figure { margin: 0 0 36px; }
+  figcaption { font-size: .7rem; color: var(--muted); text-align: center; margin-top: 8px; }
+  svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: center; margin: 10px 0 0; }
+  .li { display: flex; align-items: center; gap: 6px; font-size: .68rem; color: var(--muted); }
+  .ld { width: 10px; height: 10px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<h1>Uttirna TaskPilot — Frontend + API Flow</h1>
+<p class="sub">Built from source: Next.js 14 App Router · Express 5 · MongoDB · JWT httpOnly cookie</p>
+
+<h2>1 · Layer Map</h2>
+<figure>
+<svg viewBox="0 0 920 560" role="img" aria-label="Four-layer architecture: Browser React, Next.js Server Actions, Express API, MongoDB">
+<defs>
+  <marker id="a0" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><polygon points="0 0,7 3,0 6" fill="currentColor" opacity=".45"/></marker>
+  <marker id="ab" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><polygon points="0 0,7 3,0 6" fill="#5b82f5"/></marker>
+  <marker id="at" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><polygon points="0 0,7 3,0 6" fill="#4ec9b0"/></marker>
+  <marker id="ao" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><polygon points="0 0,7 3,0 6" fill="#e09a4f"/></marker>
+  <marker id="ap" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><polygon points="0 0,7 3,0 6" fill="#b87af7"/></marker>
+</defs>
+<rect x="8"   y="8" width="166" height="544" rx="8" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="4 4" opacity=".2"/>
+<text x="91"  y="23" text-anchor="middle" font-size="9" fill="currentColor" opacity=".4" font-weight="700" letter-spacing=".08em">BROWSER (React)</text>
+<rect x="186" y="8" width="196" height="544" rx="8" fill="none" stroke="#5b82f5" stroke-width=".8" stroke-dasharray="4 4" opacity=".3"/>
+<text x="284" y="23" text-anchor="middle" font-size="9" fill="#5b82f5" opacity=".6" font-weight="700" letter-spacing=".08em">NEXT.JS SERVER</text>
+<rect x="394" y="8" width="216" height="544" rx="8" fill="none" stroke="#4ec9b0" stroke-width=".8" stroke-dasharray="4 4" opacity=".3"/>
+<text x="502" y="23" text-anchor="middle" font-size="9" fill="#4ec9b0" opacity=".6" font-weight="700" letter-spacing=".08em">EXPRESS API</text>
+<rect x="622" y="8" width="162" height="544" rx="8" fill="none" stroke="#e09a4f" stroke-width=".8" stroke-dasharray="4 4" opacity=".3"/>
+<text x="703" y="23" text-anchor="middle" font-size="9" fill="#e09a4f" opacity=".6" font-weight="700" letter-spacing=".08em">MONGODB</text>
+<rect x="18"  y="34" width="146" height="30" rx="5" fill="#13161f" stroke="#5b82f5" stroke-width=".9"/>
+<text x="91"  y="49" text-anchor="middle" font-size="9.5" fill="#5b82f5">AppProvider</text>
+<text x="91"  y="60" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">QueryClient · Auth · UI</text>
+<rect x="18"  y="80" width="146" height="30" rx="5" fill="#13161f" stroke="#5b82f5" stroke-width=".9"/>
+<text x="91"  y="95" text-anchor="middle" font-size="9.5" fill="#5b82f5">AuthGuard</text>
+<text x="91"  y="106" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">role check → redirect</text>
+<rect x="18"  y="126" width="146" height="30" rx="5" fill="#13161f" stroke="currentColor" stroke-width=".8" opacity=".7"/>
+<text x="91"  y="141" text-anchor="middle" font-size="9.5" fill="currentColor">ClientShell</text>
+<text x="91"  y="152" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">Sidebar · Topbar · ToastStack</text>
+<rect x="18"  y="172" width="146" height="58" rx="5" fill="#13161f" stroke="currentColor" stroke-width=".8" opacity=".7"/>
+<text x="91"  y="188" text-anchor="middle" font-size="9" fill="currentColor">Sections</text>
+<text x="91"  y="201" text-anchor="middle" font-size="8" fill="currentColor" opacity=".55">DashboardSection</text>
+<text x="91"  y="212" text-anchor="middle" font-size="8" fill="currentColor" opacity=".55">TasksSection · ProjectsSection</text>
+<text x="91"  y="223" text-anchor="middle" font-size="8" fill="currentColor" opacity=".55">TeamSection · ReportsSection</text>
+<rect x="18"  y="246" width="146" height="46" rx="5" fill="#13161f" stroke="#b87af7" stroke-width=".9"/>
+<text x="91"  y="262" text-anchor="middle" font-size="9.5" fill="#b87af7">Modals (createPortal)</text>
+<text x="91"  y="274" text-anchor="middle" font-size="8" fill="#b87af7" opacity=".6">Task · Project · Team · Status</text>
+<text x="91"  y="284" text-anchor="middle" font-size="8" fill="#b87af7" opacity=".6">useModalAnimation hook</text>
+<rect x="18"  y="308" width="146" height="30" rx="5" fill="#13161f" stroke="#5b82f5" stroke-width=".9"/>
+<text x="91"  y="323" text-anchor="middle" font-size="9.5" fill="#5b82f5">lib/api.js</text>
+<text x="91"  y="334" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">browser fetch · credentials:include</text>
+<rect x="18"  y="354" width="146" height="30" rx="5" fill="#13161f" stroke="#5ec97a" stroke-width=".9"/>
+<text x="91"  y="369" text-anchor="middle" font-size="9.5" fill="#5ec97a">EmployeeTasksSection</text>
+<text x="91"  y="380" text-anchor="middle" font-size="8" fill="#5ec97a" opacity=".6">/my-tasks (non-admin only)</text>
+<rect x="196" y="34" width="176" height="58" rx="5" fill="#0f1424" stroke="#5b82f5" stroke-width=".9"/>
+<text x="284"  y="51" text-anchor="middle" font-size="9.5" fill="#5b82f5">Server Actions</text>
+<text x="284"  y="63" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">taskActions.js</text>
+<text x="284"  y="74" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">projectActions.js · teamActions.js</text>
+<text x="284"  y="85" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">"use server" · revalidatePath()</text>
+<rect x="196" y="108" width="176" height="30" rx="5" fill="#0f1424" stroke="#5b82f5" stroke-width=".9"/>
+<text x="284"  y="123" text-anchor="middle" font-size="9.5" fill="#5b82f5">authedFetch()</text>
+<text x="284"  y="134" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">reads token cookie · forwards it</text>
+<rect x="196" y="154" width="176" height="30" rx="5" fill="#0f1424" stroke="#5b82f5" stroke-width=".9"/>
+<text x="284"  y="169" text-anchor="middle" font-size="9.5" fill="#5b82f5">lib/serverApi.js</text>
+<text x="284"  y="180" text-anchor="middle" font-size="8" fill="#5b82f5" opacity=".6">SSR page.js data fetch</text>
+<rect x="196" y="200" width="176" height="30" rx="5" fill="#0f1424" stroke="currentColor" stroke-width=".8" opacity=".6"/>
+<text x="284"  y="215" text-anchor="middle" font-size="9.5" fill="currentColor">Next.js cache</text>
+<text x="284"  y="226" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">cache:"no-store" on mutations</text>
+<rect x="196" y="246" width="176" height="58" rx="5" fill="#0f1424" stroke="currentColor" stroke-width=".8" opacity=".6"/>
+<text x="284"  y="263" text-anchor="middle" font-size="9" fill="currentColor">lib/ utilities</text>
+<text x="284"  y="275" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">schemas.js · taskTheme.js</text>
+<text x="284"  y="286" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">excelExport.js · helpers.js</text>
+<text x="284"  y="297" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">confirm.js · resourceUtils.js</text>
+<rect x="404" y="34" width="196" height="30" rx="5" fill="#0e1a18" stroke="#4ec9b0" stroke-width=".9"/>
+<text x="502"  y="49" text-anchor="middle" font-size="9.5" fill="#4ec9b0">authMiddleware</text>
+<text x="502"  y="60" text-anchor="middle" font-size="8" fill="#4ec9b0" opacity=".6">protect() · requireRole("admin")</text>
+<rect x="404" y="80" width="196" height="58" rx="5" fill="#0e1a18" stroke="#4ec9b0" stroke-width=".9"/>
+<text x="502"  y="97" text-anchor="middle" font-size="9.5" fill="#4ec9b0">Routes</text>
+<text x="502"  y="109" text-anchor="middle" font-size="8" fill="#4ec9b0" opacity=".6">POST /login · GET /me</text>
+<text x="502"  y="120" text-anchor="middle" font-size="8" fill="#4ec9b0" opacity=".6">GET|POST|PUT|DELETE /tasks</text>
+<text x="502"  y="131" text-anchor="middle" font-size="8" fill="#4ec9b0" opacity=".6">GET|POST|PUT|DELETE /projects /team</text>
+<rect x="404" y="154" width="196" height="30" rx="5" fill="#0e1a18" stroke="#f07070" stroke-width=".9"/>
+<text x="502"  y="169" text-anchor="middle" font-size="9.5" fill="#f07070">requireRole("admin")</text>
+<text x="502"  y="180" text-anchor="middle" font-size="8" fill="#f07070" opacity=".6">POST/PUT/DELETE writes blocked for employee</text>
+<rect x="404" y="200" width="196" height="30" rx="5" fill="#0e1a18" stroke="#4ec9b0" stroke-width=".9"/>
+<text x="502"  y="215" text-anchor="middle" font-size="9.5" fill="#4ec9b0">Controllers</text>
+<text x="502"  y="226" text-anchor="middle" font-size="8" fill="#4ec9b0" opacity=".6">task · project · team · auth</text>
+<rect x="404" y="246" width="196" height="30" rx="5" fill="#0e1a18" stroke="currentColor" stroke-width=".8" opacity=".6"/>
+<text x="502"  y="261" text-anchor="middle" font-size="9.5" fill="currentColor">asyncHandler()</text>
+<text x="502"  y="272" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">wraps every controller</text>
+<rect x="404" y="292" width="196" height="30" rx="5" fill="#0e1a18" stroke="#4ec9b0" stroke-width=".9"/>
+<text x="502"  y="307" text-anchor="middle" font-size="9.5" fill="#4ec9b0">Multer + imageCompressor</text>
+<text x="502"  y="318" text-anchor="middle" font-size="8" fill="#4ec9b0" opacity=".6">upload.array("taskFiles", 10)</text>
+<rect x="404" y="338" width="196" height="30" rx="5" fill="#0e1a18" stroke="currentColor" stroke-width=".8" opacity=".6"/>
+<text x="502"  y="353" text-anchor="middle" font-size="9.5" fill="currentColor">AppError · sendResponse()</text>
+<text x="502"  y="364" text-anchor="middle" font-size="8" fill="currentColor" opacity=".5">global error handler</text>
+<rect x="632" y="34"  width="142" height="34" rx="5" fill="#1a1200" stroke="#e09a4f" stroke-width="1.2"/>
+<text x="703" y="55" text-anchor="middle" font-size="10" fill="#e09a4f">Users</text>
+<rect x="632" y="84"  width="142" height="34" rx="5" fill="#1a1200" stroke="#e09a4f" stroke-width="1.2"/>
+<text x="703" y="105" text-anchor="middle" font-size="10" fill="#e09a4f">Tasks</text>
+<rect x="632" y="134" width="142" height="34" rx="5" fill="#1a1200" stroke="#e09a4f" stroke-width="1.2"/>
+<text x="703" y="155" text-anchor="middle" font-size="10" fill="#e09a4f">Projects</text>
+<rect x="632" y="184" width="142" height="34" rx="5" fill="#1a1200" stroke="#e09a4f" stroke-width="1.2"/>
+<text x="703" y="205" text-anchor="middle" font-size="10" fill="#e09a4f">TeamMembers</text>
+<rect x="632" y="234" width="142" height="34" rx="5" fill="#1a1200" stroke="#e09a4f" stroke-width="1"/>
+<text x="703" y="249" text-anchor="middle" font-size="9.5" fill="#e09a4f">GridFS /</text>
+<text x="703" y="262" text-anchor="middle" font-size="9.5" fill="#e09a4f">file attachments</text>
+<line x1="91" y1="64" x2="91" y2="78" stroke="#5b82f5" stroke-width="1.4" marker-end="url(#ab)"/>
+<line x1="91" y1="110" x2="91" y2="124" stroke="currentColor" stroke-width="1.2" marker-end="url(#a0)" opacity=".5"/>
+<line x1="91" y1="156" x2="91" y2="170" stroke="currentColor" stroke-width="1.2" marker-end="url(#a0)" opacity=".5"/>
+<line x1="91" y1="230" x2="91" y2="244" stroke="#b87af7" stroke-width="1.2" marker-end="url(#ap)"/>
+<text x="96" y="241" font-size="8" fill="#b87af7" opacity=".7">opens</text>
+<line x1="91" y1="295" x2="91" y2="306" stroke="#5b82f5" stroke-width="1.2" marker-end="url(#ab)"/>
+<text x="96" y="305" font-size="8" fill="#5b82f5" opacity=".7">queries</text>
+<line x1="164" y1="264" x2="194" y2="58" stroke="#5b82f5" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ab)" opacity=".7"/>
+<text x="168" y="175" font-size="8" fill="#5b82f5" opacity=".6">mutation</text>
+<line x1="284" y1="92" x2="284" y2="106" stroke="#5b82f5" stroke-width="1.4" marker-end="url(#ab)"/>
+<line x1="372" y1="123" x2="402" y2="96" stroke="#5b82f5" stroke-width="2" marker-end="url(#ab)"/>
+<text x="368" y="115" font-size="8" fill="#5b82f5">HTTP</text>
+<line x1="372" y1="169" x2="402" y2="96" stroke="#5b82f5" stroke-width="1.2" stroke-dasharray="5 3" marker-end="url(#ab)" opacity=".6"/>
+<text x="362" y="148" font-size="8" fill="#5b82f5" opacity=".7">SSR GET</text>
+<line x1="164" y1="323" x2="402" y2="110" stroke="#5b82f5" stroke-width="1.5" marker-end="url(#ab)" opacity=".75"/>
+<text x="230" y="258" font-size="8" fill="#5b82f5" opacity=".6">GET requests</text>
+<line x1="502" y1="64" x2="502" y2="78" stroke="#4ec9b0" stroke-width="1.4" marker-end="url(#at)"/>
+<text x="508" y="77" font-size="8" fill="#4ec9b0" opacity=".7">guards</text>
+<line x1="502" y1="138" x2="502" y2="152" stroke="#f07070" stroke-width="1.4" marker-end="url(#ap)"/>
+<line x1="502" y1="184" x2="502" y2="198" stroke="#4ec9b0" stroke-width="1.4" marker-end="url(#at)"/>
+<line x1="502" y1="230" x2="502" y2="244" stroke="currentColor" stroke-width="1.2" marker-end="url(#a0)" opacity=".5"/>
+<line x1="502" y1="276" x2="502" y2="290" stroke="#4ec9b0" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#at)" opacity=".6"/>
+<text x="508" y="287" font-size="8" fill="#4ec9b0" opacity=".6">on /resources</text>
+<line x1="600" y1="215" x2="630" y2="102" stroke="#e09a4f" stroke-width="1.5" marker-end="url(#ao)"/>
+<line x1="600" y1="220" x2="630" y2="152" stroke="#e09a4f" stroke-width="1.5" marker-end="url(#ao)"/>
+<line x1="600" y1="225" x2="630" y2="202" stroke="#e09a4f" stroke-width="1.5" marker-end="url(#ao)"/>
+<line x1="560" y1="49" x2="630" y2="51" stroke="#e09a4f" stroke-width="1.5" marker-end="url(#ao)"/>
+<line x1="600" y1="307" x2="630" y2="251" stroke="#e09a4f" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#ao)" opacity=".7"/>
+<line x1="91" y1="384" x2="91" y2="406" stroke="currentColor" stroke-width=".8" stroke-dasharray="3 3" opacity=".3" marker-end="url(#a0)"/>
+<rect x="18" y="406" width="146" height="28" rx="4" fill="#0d1a12" stroke="#5ec97a" stroke-width=".8"/>
+<text x="91" y="419" text-anchor="middle" font-size="8.5" fill="#5ec97a">/my-tasks route</text>
+<text x="91" y="430" text-anchor="middle" font-size="8" fill="#5ec97a" opacity=".6">PATCH /:id/status only</text>
+</svg>
+<figcaption>Four-layer map — arrows show data direction; dashed = SSR or conditional path</figcaption>
+</figure>
+
+<div class="legend">
+  <div class="li"><div class="ld" style="background:#5b82f5"></div>Next.js / Client</div>
+  <div class="li"><div class="ld" style="background:#4ec9b0"></div>Express API</div>
+  <div class="li"><div class="ld" style="background:#e09a4f"></div>MongoDB</div>
+  <div class="li"><div class="ld" style="background:#b87af7"></div>Modal system</div>
+  <div class="li"><div class="ld" style="background:#f07070"></div>Role gate (admin only)</div>
+  <div class="li"><div class="ld" style="background:#5ec97a"></div>Employee path</div>
+</div>
+
+</body>
+</html>
