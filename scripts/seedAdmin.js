@@ -61,7 +61,7 @@ async function run() {
     }
 
     const password = await promptPassword("  Password      : ");
-    const confirm  = await promptPassword("  Confirm       : ");
+    const confirm = await promptPassword("  Confirm       : ");
 
     if (password !== confirm) {
         console.error("[Seed] Passwords do not match.");
