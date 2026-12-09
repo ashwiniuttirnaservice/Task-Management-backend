@@ -75,14 +75,23 @@ ok "Dependencies installed."
 log "Restarting API..."
 
 if command -v pm2 &>/dev/null; then
-    APP_NAME="taskpilot-api"
-    if pm2 describe "$APP_NAME" &>/dev/null; then
-        pm2 reload "$APP_NAME" --update-env
-        ok "Reloaded pm2 process '$APP_NAME'."
+    # Detect the existing process by its working directory — works regardless of what it was named.
+    DETECTED=$(node -e "
+        try {
+            const procs = JSON.parse(require('child_process').execSync('pm2 jlist').toString());
+            const p = procs.find(p => p.pm2_env && p.pm2_env.pm_cwd === process.argv[1]);
+            process.stdout.write(p ? p.name : '');
+        } catch(e) { process.stdout.write(''); }
+    " "$SCRIPT_DIR" 2>/dev/null)
+
+    if [[ -n "$DETECTED" ]]; then
+        pm2 restart "$DETECTED" --update-env
+        ok "Restarted existing pm2 process '$DETECTED'."
     else
-        pm2 start server.js --name "$APP_NAME"
+        FALLBACK="taskpilot-api"
+        pm2 start server.js --name "$FALLBACK"
         pm2 save
-        ok "Started new pm2 process '$APP_NAME'."
+        ok "Started new pm2 process '$FALLBACK'."
     fi
 else
     warn "pm2 not found. Run manually: node server.js"
