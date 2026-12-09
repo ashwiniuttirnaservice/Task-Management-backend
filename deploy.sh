@@ -60,16 +60,39 @@ node -e "require('./node_modules/express')" 2>/dev/null || MODULE_OK=false
 if [[ "$CLEAN" == true ]]; then
     log "Clean flag set — removing node_modules..."
     rm -rf node_modules
+    MODULE_OK=false
     ok "Removed node_modules."
 elif [[ "$MODULE_OK" == false ]]; then
-    warn "node_modules appears broken — removing and reinstalling automatically."
+    warn "node_modules appears broken — removing automatically."
     rm -rf node_modules
 fi
 
-# ── 4. Install dependencies ───────────────────────────────────────────────────
-log "Installing dependencies..."
-npm ci --prefer-offline 2>/dev/null || npm ci
-ok "Dependencies installed."
+# ── 4. Install dependencies (skip if nothing changed) ─────────────────────────
+HASH_FILE=".last_install_hash"
+PKG_HASH=$(cat package.json package-lock.json 2>/dev/null | shasum | cut -d' ' -f1)
+LAST_HASH=$(cat "$HASH_FILE" 2>/dev/null || echo "")
+
+install_deps() {
+    if ! npm ci --prefer-offline 2>/dev/null && ! npm ci; then
+        echo -e "\033[1;31m── npm install error output ────────────────────────────\033[0m" >&2
+        npm ci 2>&1 >&2 || true
+        echo -e "\033[1;31m────────────────────────────────────────────────────────\033[0m" >&2
+        die "npm install failed. See errors above."
+    fi
+    echo "$PKG_HASH" > "$HASH_FILE"
+}
+
+if [[ "$MODULE_OK" == false ]]; then
+    log "Installing dependencies..."
+    install_deps
+    ok "Dependencies installed."
+elif [[ "$PKG_HASH" != "$LAST_HASH" ]]; then
+    log "package.json changed — installing dependencies..."
+    install_deps
+    ok "Dependencies installed."
+else
+    ok "Dependencies up to date — skipping install."
+fi
 
 # ── 5. Restart the process ───────────────────────────────────────────────────
 log "Restarting API..."
