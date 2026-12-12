@@ -33,6 +33,8 @@ A unit of work assigned to one or more team members.
 | `title`                   | String                                          | Required                                          |
 | `description`             | String                                          | Required                                          |
 | `projectName`             | String                                          | Free-text reference to a project name             |
+| `projectId`               | ObjectId → Project                              | Kept in sync with `projectName` / `moduleId`      |
+| `moduleId`                | ObjectId → Module, default `null`               | The module **or submodule** the task belongs to; indexed |
 | `priority`                | `"High"` \| `"Medium"` \| `"Low"`               | Default: `"Medium"`                               |
 | `status`                  | `"Pending"` \| `"In Progress"` \| `"Completed"` | Default: `"Pending"`                              |
 | `startDate`               | String                                          | `YYYY-MM-DD`                                      |
@@ -70,11 +72,35 @@ A project container with members and optional resources.
 
 ---
 
+## Module
+
+One node of a project's module → submodule tree (any depth). A module belongs to exactly one project.
+
+| Field                     | Type                  | Notes                                                                                   |
+| ------------------------- | --------------------- | --------------------------------------------------------------------------------------- |
+| `name`                    | String                | Required, trimmed, max 80 (validated by Zod)                                            |
+| `projectId`               | ObjectId → Project    | Required                                                                                |
+| `parentId`                | ObjectId → Module     | `null` for top-level modules                                                            |
+| `ancestors`               | `[ObjectId → Module]` | Materialized path, root → immediate parent. Descendants of X = `find({ ancestors: X })` |
+| `order`                   | Number                | Position among siblings (renumbered 0..n-1 on move)                                     |
+| `color`                   | String                | Hex colour, optional                                                                    |
+| `archived`                | Boolean               | Default `false`; archiving cascades to descendants                                      |
+| `createdAt` / `updatedAt` | Date                  | Auto-managed                                                                            |
+
+Indexes: `projectId`, `parentId`, `(projectId, parentId)`, `ancestors`.
+
+`utils/modulePath.js` (`withModulePaths`) adds `moduleName` and `modulePath` to tasks in two queries, whatever the number of tasks.
+
+---
+
 ## Relationships
 
 ```
 Project.members  ──► TeamMember._id   (project owns membership)
 Task.assignedMembers ──► TeamMember._id
+Task.moduleId    ──► Module._id       (leaf module/submodule of the task)
+Module.projectId ──► Project._id
+Module.parentId  ──► Module._id       (tree); Module.ancestors = path of ancestor ids
 ```
 
 When a member is deleted, they are `$pull`-ed from all `Project.members` arrays automatically.

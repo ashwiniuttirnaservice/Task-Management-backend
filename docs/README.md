@@ -17,13 +17,13 @@ Express + MongoDB REST API for the TaskPilot internal team management system.
 
 ```
 api/
-├── controllers/       # Route handlers (auth, task, team, project)
+├── controllers/       # Route handlers (auth, task, team, project, module)
 ├── middleware/        # protect, requireRole
-├── models/            # Mongoose schemas (TeamMember, Task, Project)
+├── models/            # Mongoose schemas (TeamMember, Task, Project, Module)
 ├── routes/            # Express routers
 ├── scripts/           # One-off scripts (seedAdmin, resetPasswords)
-├── services/          # emailService
-├── utils/             # AppError, asyncHandler, sendResponse, statusCodes, validate
+├── services/          # zeptoemailService (transactional email)
+├── utils/             # AppError, asyncHandler, sendResponse, statusCodes, validate, modulePath
 ├── validators/        # Zod schemas for all create/update operations
 └── server.js
 ```
@@ -49,10 +49,15 @@ JWT_EXPIRES_IN=7d
 CLIENT_ORIGIN=http://localhost:3000,http://localhost:3001
 NODE_ENV=development
 
-# Email (optional — skipped if not set)
-GMAIL_EMAIL=you@gmail.com
-GMAIL_APP_PASSWORD=your_app_password
+# Email via ZeptoMail (optional — logged as "[Email] Skipped" when ZOHO_API_KEY or EMAIL_FROM_ADDRESS is empty)
+ZOHO_API_KEY=your_zeptomail_send_mail_token
+EMAIL_FROM_ADDRESS=noreply@your-domain
+EMAIL_FROM_NAME=Uttirna-TaskPilot
 APP_URL=http://localhost:3000
+
+# Testing tip: when you point a throwaway API at a test database, ALSO blank ZOHO_API_KEY
+# (`ZOHO_API_KEY= node server.js`) — dotenv loads real credentials from .env and
+# creating a task sends real email to the assignees.
 ```
 
 ## Packages
