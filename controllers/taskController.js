@@ -1,5 +1,8 @@
 const mongoose = require("mongoose");
 const Task = require("../models/Task");
+const Module = require("../models/Module");
+const Project = require("../models/Project");
+const { withModulePaths } = require("../utils/modulePath");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const sendResponse = require("../utils/response");
@@ -71,13 +74,56 @@ function scopeFilter(req) {
     return isEmployee(req) ? { assignedMembers: req.user._id } : {};
 }
 
+/**
+ * Keeps projectId / moduleId / projectName consistent on create + update (mutates `data`).
+ *  - a module always belongs to exactly one project, so it decides projectId
+ *  - choosing a different project (or clearing it) drops the old module
+ *  - projectName stays in sync with the project's name (legacy field)
+ * `existing` is the current task on update, undefined on create.
+ */
+async function resolveProjectAndModule(data, existing) {
+    const touched = data.projectId !== undefined || data.moduleId !== undefined;
+    if (!touched) return;
+
+    if (data.projectId === null) {
+        // clearing the project clears the module; asking for both at once is contradictory
+        if (data.moduleId) throw AppError.badRequest("A module requires a project");
+        data.moduleId = null;
+    }
+
+    if (data.moduleId) {
+        const mod = await Module.findById(data.moduleId).select("projectId archived");
+        if (!mod) throw AppError.badRequest("Module not found");
+        if (mod.archived && String(existing?.moduleId) !== String(mod._id)) {
+            throw AppError.badRequest("Module is archived");
+        }
+        if (data.projectId && String(data.projectId) !== String(mod.projectId)) {
+            throw AppError.badRequest("Module does not belong to the selected project");
+        }
+        data.projectId = mod.projectId;
+    } else if (
+        data.moduleId === undefined &&
+        data.projectId &&
+        existing?.moduleId &&
+        String(data.projectId) !== String(existing.projectId)
+    ) {
+        data.moduleId = null; // moved to another project: old module no longer applies
+    }
+
+    if (data.projectId) {
+        const project = await Project.findById(data.projectId).select("name");
+        if (!project) throw AppError.badRequest("Project not found");
+        data.projectName = project.name;
+    }
+}
+
 /* ---------------------------------------------------------------------
    Controllers
    --------------------------------------------------------------------- */
 
 // GET /api/tasks  — supports optional ?member=&project=&priority=&status=&search=
 exports.getTasks = asyncHandler(async (req, res) => {
-    const { members, projects, memberStatus, priority, status, search } = validate(
+    const { members, projects, memberStatus, priority, status, search, moduleId } = validate(
         taskQuerySchema,
         req.query
     );
@@ -105,18 +151,30 @@ exports.getTasks = asyncHandler(async (req, res) => {
 
     // multi-select projects
     if (projects?.length) query.projectName = { $in: projects };
+    // module filter includes every descendant submodule (materialized path)
+    if (moduleId) {
+        const descendants = await Module.find({ ancestors: moduleId }).select("_id");
+        query.moduleId = { $in: [moduleId, ...descendants.map((d) => d._id)] };
+    }
     if (priority?.length) query.priority = { $in: priority };
     if (status?.length) query.status = { $in: status };
     if (search) {
         const regex = new RegExp(escapeRegex(search), "i");
-        query.$or = [{ title: regex }, { projectName: regex }, { description: regex }];
+        // also match tasks whose module's name matches
+        const matchingModules = await Module.find({ name: regex }).distinct("_id");
+        query.$or = [
+            { title: regex },
+            { projectName: regex },
+            { description: regex },
+            ...(matchingModules.length ? [{ moduleId: { $in: matchingModules } }] : []),
+        ];
     }
 
     const tasks = await Task.find(query)
         .populate("assignedMembers", "name position _id")
         .sort({ createdAt: -1 });
     sendResponse(res, STATUS.OK, "Tasks fetched", {
-        data: { tasks },
+        data: { tasks: await withModulePaths(tasks) },
         metadata: { count: tasks.length },
     });
 });
@@ -132,16 +190,23 @@ exports.getTaskById = asyncHandler(async (req, res) => {
     if (isEmployee(req) && !isAssignedTo(task, req.user._id)) {
         throw AppError.notFound("Task not found");
     }
-    sendResponse(res, STATUS.OK, "Task fetched", { data: { task } });
+    sendResponse(res, STATUS.OK, "Task fetched", { data: { task: await withModulePaths(task) } });
 });
 
 // POST /api/tasks
 exports.createTask = asyncHandler(async (req, res) => {
     const data = validate(createTaskSchema, req.body);
+    await resolveProjectAndModule(data);
     const task = await Task.create(data);
     const populated = await task.populate("assignedMembers", "name workingEmail _id");
     sendResponse(res, STATUS.CREATED, "Task created", { data: { task: populated } });
     // fire-and-forget — notify all assigned members
+    let modulePath = [];
+    try {
+        modulePath = (await withModulePaths(populated)).modulePath ?? [];
+    } catch (err) {
+        console.error("[Email] could not resolve module path:", err.message);
+    }
     (populated.assignedMembers || []).forEach((member) => {
         if (member?.workingEmail) {
             emailService.sendTaskAssignedEmail({
@@ -149,6 +214,8 @@ exports.createTask = asyncHandler(async (req, res) => {
                 workingEmail: member.workingEmail,
                 taskTitle: data.title,
                 deadline: data.deadline,
+                projectName: data.projectName,
+                modulePath,
             });
         }
     });
@@ -158,6 +225,11 @@ exports.createTask = asyncHandler(async (req, res) => {
 exports.updateTask = asyncHandler(async (req, res) => {
     if (!isValidObjectId(req.params.id)) throw AppError.badRequest("Invalid task id");
     const data = validate(updateTaskSchema, req.body);
+    if (data.projectId !== undefined || data.moduleId !== undefined) {
+        const existing = await Task.findById(req.params.id).select("projectId moduleId");
+        if (!existing) throw AppError.notFound("Task not found");
+        await resolveProjectAndModule(data, existing);
+    }
     const task = await Task.findByIdAndUpdate(req.params.id, data, {
         new: true,
         runValidators: true,
@@ -226,6 +298,86 @@ exports.getReport = asyncHandler(async (req, res) => {
     sendResponse(res, STATUS.OK, "Report fetched", {
         data: { tasks: inRange, stats: computeStats(inRange) },
         metadata: { range, rangeStart: start, rangeEnd: end },
+    });
+});
+
+// GET /api/tasks/report/modules[?projectId=]
+// All-time rollup per module (a module's numbers include its submodules). Employees only count
+// their own tasks. Modules with no tasks are omitted.
+exports.getModuleReport = asyncHandler(async (req, res) => {
+    const { projectId } = req.query;
+    if (projectId && !isValidObjectId(projectId)) throw AppError.badRequest("Invalid project ID");
+
+    const d = new Date();
+    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    const taskFilter = { moduleId: { $ne: null }, ...scopeFilter(req) };
+    if (projectId) taskFilter.projectId = new mongoose.Types.ObjectId(projectId);
+
+    const [direct, modules] = await Promise.all([
+        Task.aggregate([
+            { $match: taskFilter },
+            {
+                $group: {
+                    _id: "$moduleId",
+                    total: { $sum: 1 },
+                    completed: { $sum: { $cond: [{ $eq: ["$status", "Completed"] }, 1, 0] } },
+                    inProgress: { $sum: { $cond: [{ $eq: ["$status", "In Progress"] }, 1, 0] } },
+                    pending: { $sum: { $cond: [{ $eq: ["$status", "Pending"] }, 1, 0] } },
+                    overdue: {
+                        $sum: {
+                            $cond: [
+                                { $and: [{ $ne: ["$status", "Completed"] }, { $lt: ["$deadline", todayStr] }] },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
+                },
+            },
+        ]),
+        Module.find(projectId ? { projectId } : {})
+            .select("name projectId ancestors")
+            .lean(),
+    ]);
+
+    const projects = await Project.find().select("name").lean();
+    const projectName = new Map(projects.map((p) => [String(p._id), p.name]));
+    const mods = new Map(modules.map((m) => [String(m._id), m]));
+    const blank = () => ({ total: 0, completed: 0, inProgress: 0, pending: 0, overdue: 0 });
+    const rolled = new Map();
+    const add = (id, c) => {
+        const r = rolled.get(id) ?? blank();
+        for (const k of Object.keys(r)) r[k] += c[k];
+        rolled.set(id, r);
+    };
+    for (const c of direct) {
+        const m = mods.get(String(c._id));
+        if (!m) continue; // module filtered out (other project) or since deleted
+        add(String(m._id), c);
+        m.ancestors.forEach((a) => add(String(a), c)); // roll up into every ancestor
+    }
+
+    const rows = [...rolled.entries()]
+        .map(([id, c]) => {
+            const m = mods.get(id);
+            const path = [...m.ancestors.map((a) => mods.get(String(a))?.name).filter(Boolean), m.name];
+            return {
+                moduleId: id,
+                name: m.name,
+                path,
+                depth: m.ancestors.length,
+                projectId: String(m.projectId),
+                projectName: projectName.get(String(m.projectId)) ?? "",
+                ...c,
+                rate: c.total ? Math.round((c.completed / c.total) * 100) : 0,
+            };
+        })
+        .sort((a, b) => a.projectName.localeCompare(b.projectName) || a.path.join("/").localeCompare(b.path.join("/")));
+
+    sendResponse(res, STATUS.OK, "Module report fetched", {
+        data: { modules: rows },
+        metadata: { count: rows.length },
     });
 });
 

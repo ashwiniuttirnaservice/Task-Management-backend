@@ -13,6 +13,7 @@ const {
     deleteAllTasks,
     getStatsSummary,
     getReport,
+    getModuleReport,
     addResources,
     removeResource,
 } = require("../controllers/taskController");
@@ -24,6 +25,7 @@ router.use(protect);
 
 // Read — all authenticated users
 router.get("/stats/summary", getStatsSummary);
+router.get("/report/modules", getModuleReport); // before :range
 router.get("/report/:range", getReport);
 router.get("/", getTasks);
 router.get("/:id", getTaskById);

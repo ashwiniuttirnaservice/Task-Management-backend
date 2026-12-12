@@ -98,8 +98,17 @@ async function sendProjectAssignedEmail({ name, workingEmail, projectName }) {
  * Called when a task is assigned to a member.
  * Future use: notify them of the new task.
  */
-async function sendTaskAssignedEmail({ employeeName, workingEmail, taskTitle, deadline }) {
+const escapeHtml = (v) =>
+    String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// "Project › Module › Submodule" (either part may be missing)
+function formatLocation(projectName, modulePath = []) {
+    return [projectName, ...modulePath].filter(Boolean).join(" › ");
+}
+
+async function sendTaskAssignedEmail({ employeeName, workingEmail, taskTitle, deadline, projectName, modulePath }) {
     if (!workingEmail) return { sent: 0, skipped: 1 };
+    const where = formatLocation(projectName, modulePath);
     return send({
         to: workingEmail,
         subject: `New task assigned: "${taskTitle}"`,
@@ -107,10 +116,11 @@ async function sendTaskAssignedEmail({ employeeName, workingEmail, taskTitle, de
       <h2>You have a new task</h2>
       <p>Hi ${employeeName},</p>
       <p>A new task has been assigned to you: <strong>${taskTitle}</strong></p>
+      ${where ? `<p><strong>Where:</strong> ${escapeHtml(where)}</p>` : ""}
       ${deadline ? `<p><strong>Deadline:</strong> ${deadline}</p>` : ""}
       <p>Log in to Uttirna-TaskPilot to view the full details.</p>
     `,
-        text: `Hi ${employeeName}, new task assigned: "${taskTitle}"${deadline ? ` — deadline: ${deadline}` : ""}.`,
+        text: `Hi ${employeeName}, new task assigned: "${taskTitle}"${where ? ` (${where})` : ""}${deadline ? ` — deadline: ${deadline}` : ""}.`,
     });
 }
 
