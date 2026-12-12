@@ -32,8 +32,9 @@ async function nextOrder(projectId, parentId) {
 /**
  * Flat module list -> nested tree. taskCount on each node is rolled up
  * (own tasks + all descendants) so it matches what filtering by that module returns.
+ * doneCount and overdueCount are rolled up the same way.
  */
-function buildTree(modules, directCounts, directDone = new Map()) {
+function buildTree(modules, directCounts, directDone = new Map(), directOverdue = new Map()) {
     const nodes = new Map();
     for (const m of modules) {
         nodes.set(m._id.toString(), {
@@ -46,6 +47,7 @@ function buildTree(modules, directCounts, directDone = new Map()) {
             projectId: m.projectId,
             taskCount: directCounts.get(m._id.toString()) || 0,
             doneCount: directDone.get(m._id.toString()) || 0,
+            overdueCount: directOverdue.get(m._id.toString()) || 0,
             children: [],
         });
     }
@@ -63,6 +65,7 @@ function buildTree(modules, directCounts, directDone = new Map()) {
             sortAndRollUp(node.children);
             node.taskCount += node.children.reduce((sum, c) => sum + c.taskCount, 0);
             node.doneCount += node.children.reduce((sum, c) => sum + c.doneCount, 0);
+            node.overdueCount += node.children.reduce((sum, c) => sum + c.overdueCount, 0);
         }
     };
     sortAndRollUp(roots);
@@ -77,6 +80,8 @@ function buildTree(modules, directCounts, directDone = new Map()) {
 exports.getModuleTree = asyncHandler(async (req, res) => {
     const { projectId } = req.params;
     assertValidId(projectId, "project");
+    // deadlines are stored as YYYY-MM-DD strings; "today" is the UTC date, same as the client's todayISO()
+    const today = new Date().toISOString().split("T")[0];
 
     const [modules, counts] = await Promise.all([
         Module.find({
@@ -96,6 +101,16 @@ exports.getModuleTree = asyncHandler(async (req, res) => {
                     _id: "$moduleId",
                     count: { $sum: 1 },
                     done: { $sum: { $cond: [{ $eq: ["$status", "Completed"] }, 1, 0] } },
+                    // overdue = not finished and the deadline has passed (same rule as the UI's isTaskOverdue)
+                    overdue: {
+                        $sum: {
+                            $cond: [
+                                { $and: [{ $ne: ["$status", "Completed"] }, { $lt: ["$deadline", today] }] },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
                 },
             },
         ]),
@@ -103,7 +118,8 @@ exports.getModuleTree = asyncHandler(async (req, res) => {
 
     const directCounts = new Map(counts.map((c) => [c._id.toString(), c.count]));
     const directDone = new Map(counts.map((c) => [c._id.toString(), c.done]));
-    const tree = buildTree(modules, directCounts, directDone);
+    const directOverdue = new Map(counts.map((c) => [c._id.toString(), c.overdue]));
+    const tree = buildTree(modules, directCounts, directDone, directOverdue);
     sendResponse(res, STATUS.OK, "Module tree fetched", {
         data: { modules: tree },
         metadata: { count: modules.length },

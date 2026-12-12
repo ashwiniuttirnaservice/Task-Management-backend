@@ -163,9 +163,10 @@ Errors follow the same envelope with `success: false` and `error` populated.
 ```
 GET /projects/:id/modules
   ├─ Module.find({ projectId, archived != true })      (all nodes, flat)
-  ├─ Task.aggregate by moduleId  → { count, done } per module
+  ├─ Task.aggregate by moduleId  → { count, done, overdue } per module
+  │     (overdue = status ≠ Completed and deadline < today's UTC date)
   │     (employees: only tasks where assignedMembers contains them)
-  └─ buildTree()  → nested children, counts rolled up over descendants
+  └─ buildTree()  → nested children; taskCount, doneCount and overdueCount rolled up over descendants
 
 POST /modules/:id/move { parentId, index }
   ├─ same project only; reject self / own subtree
