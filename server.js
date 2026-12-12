@@ -7,6 +7,7 @@ const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const teamRoutes = require("./routes/teamRoutes");
 const projectRoutes = require("./routes/projectRoutes");
+const moduleRoutes = require("./routes/moduleRoutes");
 const morgan = require("morgan");
 const AppError = require("./utils/AppError");
 const sendResponse = require("./utils/response");
@@ -37,6 +38,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/team", teamRoutes);
 app.use("/api/projects", projectRoutes);
+app.use("/api", moduleRoutes);
 
 // ---- 404 ----
 app.use((req, res) => sendResponse(res, STATUS.NOT_FOUND, "Route not found"));

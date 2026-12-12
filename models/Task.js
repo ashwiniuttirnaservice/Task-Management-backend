@@ -14,6 +14,17 @@ const TaskSchema = new mongoose.Schema(
             trim: true,
             default: "",
         },
+        // Added alongside projectName (kept for backwards compat)
+        projectId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Project",
+            default: null,
+        },
+        moduleId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Module",
+            default: null,
+        },
         title: {
             type: String,
             required: [true, "Task title is required"],
@@ -66,5 +77,7 @@ TaskSchema.index({ assignedMembers: 1 });
 TaskSchema.index({ status: 1 });
 TaskSchema.index({ priority: 1 });
 TaskSchema.index({ deadline: 1 });
+TaskSchema.index({ moduleId: 1 });
+TaskSchema.index({ projectId: 1 });
 
 module.exports = mongoose.model("Task", TaskSchema);

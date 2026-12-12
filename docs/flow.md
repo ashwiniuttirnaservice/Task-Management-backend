@@ -116,6 +116,8 @@ Called from:
 | Assigned to project            | `sendProjectAssignedEmail` | workingEmail                     |
 | Task assigned                  | `sendTaskAssignedEmail`    | each assignedMember.workingEmail |
 
+Task-assigned emails include a "Where" line with the project and module path (`Project › Module › Submodule`) taken from `withModulePaths`. Mail goes through ZeptoMail; with `ZOHO_API_KEY` / `EMAIL_FROM_ADDRESS` empty nothing is sent and the log shows `[Email] Skipped`.
+
 All email calls are **fire-and-forget** — they run after `sendResponse` so a failed email never breaks the API response.
 
 ---
@@ -153,3 +155,29 @@ Every response from `sendResponse` follows this shape:
 ```
 
 Errors follow the same envelope with `success: false` and `error` populated.
+
+---
+
+## 9. Module Tree Flow
+
+```
+GET /projects/:id/modules
+  ├─ Module.find({ projectId, archived != true })      (all nodes, flat)
+  ├─ Task.aggregate by moduleId  → { count, done, overdue } per module
+  │     (overdue = status ≠ Completed and deadline < today's UTC date)
+  │     (employees: only tasks where assignedMembers contains them)
+  └─ buildTree()  → nested children; taskCount, doneCount and overdueCount rolled up over descendants
+
+POST /modules/:id/move { parentId, index }
+  ├─ same project only; reject self / own subtree
+  ├─ rewrite `ancestors` prefix of the whole subtree
+  └─ renumber siblings 0..n-1 with the module inserted at `index`
+
+POST /modules/:id/archive | unarchive   → cascades to every descendant
+DELETE /modules/:id                     → deletes node + descendants,
+                                          Task.updateMany({ moduleId ∈ ids }, { moduleId: null })
+
+GET /tasks?moduleId=X   → matches X and all descendants (find({ ancestors: X }))
+```
+
+Employees get the same read routes and see counts for their own tasks only; every write route is `requireRole("admin")` (403 otherwise).

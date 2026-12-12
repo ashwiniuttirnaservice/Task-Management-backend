@@ -10,6 +10,9 @@ const objectIdStr = z
     .trim()
     .regex(/^[a-f\d]{24}$/i, "Invalid ObjectId");
 
+// optional ObjectId that may be cleared: "" / null -> null, undefined stays undefined
+const nullableId = z.preprocess((v) => (v === "" ? null : v), objectIdStr.nullable().optional());
+
 const optStr = z.preprocess((v) => (v == null ? "" : v), z.string().trim());
 
 /* ---- shared resource (attachment) schema: used by tasks AND projects ----
@@ -63,6 +66,8 @@ exports.createTaskSchema = z
         title: z.string().trim().min(1, "Task title is required"),
         description: z.string().trim().min(1, "Description is required"),
         projectName: z.string().trim().optional().default(""),
+        projectId: nullableId,
+        moduleId: nullableId,
         priority: z.enum(["High", "Medium", "Low"]).optional().default("Medium"),
         status: z.enum(["Pending", "In Progress", "Completed"]).optional().default("Pending"),
         startDate: dateStr,
@@ -86,6 +91,8 @@ exports.updateTaskSchema = z
         title: z.string().trim().min(1).optional(),
         description: z.string().trim().min(1).optional(),
         projectName: z.string().trim().optional(),
+        projectId: nullableId,
+        moduleId: nullableId,
         priority: z.enum(["High", "Medium", "Low"]).optional(),
         status: z.enum(["Pending", "In Progress", "Completed"]).optional(),
         startDate: dateStr.optional(),
@@ -159,6 +166,8 @@ exports.taskQuerySchema = z.object({
         .transform(splitCsv)
         .pipe(z.array(z.enum(["Pending", "In Progress", "Completed"])).optional()),
     search: z.string().trim().optional(),
+    // single module; descendants are expanded by the controller
+    moduleId: objectIdStr.optional(),
 });
 
 /* ---- project schemas ---- */
@@ -211,6 +220,18 @@ exports.updateProjectSchema = z.object({
         .optional(),
     resources: z.array(resourceSchema).optional(),
     members: z.array(objectIdStr).optional(),
+});
+
+/* ---- module schemas ---- */
+exports.createModuleSchema = z.object({
+    name: z.string().trim().min(1, "Module name is required").max(80, "Max 80 characters"),
+    color: z.string().trim().optional().default(""),
+});
+
+exports.updateModuleSchema = z.object({
+    name: z.string().trim().min(1, "Module name is required").max(80, "Max 80 characters").optional(),
+    color: z.string().trim().optional(),
+    order: z.number().optional(),
 });
 
 /* ---- team schemas ---- */

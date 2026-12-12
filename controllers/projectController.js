@@ -1,4 +1,6 @@
 const Project = require("../models/Project");
+const Module = require("../models/Module");
+const Task = require("../models/Task");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const sendResponse = require("../utils/response");
@@ -13,7 +15,12 @@ const MEMBER_FIELDS = "name workingEmail _id";
 
 // GET /api/projects
 exports.getProjects = asyncHandler(async (req, res) => {
-    const projects = await Project.find().sort({ name: 1 }).populate("members", MEMBER_FIELDS);
+    const [found, counts] = await Promise.all([
+        Project.find().sort({ name: 1 }).populate("members", MEMBER_FIELDS),
+        Module.aggregate([{ $group: { _id: "$projectId", n: { $sum: 1 } } }]),
+    ]);
+    const countOf = new Map(counts.map((c) => [String(c._id), c.n]));
+    const projects = found.map((p) => ({ ...p.toObject(), moduleCount: countOf.get(String(p._id)) || 0 }));
     sendResponse(res, STATUS.OK, "Projects fetched", {
         data: { projects },
         metadata: { count: projects.length },
@@ -71,6 +78,13 @@ exports.deleteProject = asyncHandler(async (req, res) => {
     if (!isValidObjectId(req.params.id)) throw AppError.badRequest("Invalid project ID");
     const project = await Project.findByIdAndDelete(req.params.id);
     if (!project) throw AppError.notFound("Project not found");
+    // modules are scoped to the project: remove them and detach tasks (tasks themselves are kept,
+    // as before — they keep their projectName text)
+    await Module.deleteMany({ projectId: project._id });
+    await Task.updateMany(
+        { projectId: project._id },
+        { $set: { projectId: null, moduleId: null } }
+    );
     sendResponse(res, STATUS.OK, "Project deleted");
 });
 
