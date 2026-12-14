@@ -6,6 +6,8 @@
  *   node scripts/backfillTaskProjectIds.js          # dry run (default) — prints what would change
  *   node scripts/backfillTaskProjectIds.js --apply  # writes
  */
+// Use public DNS so mongodb+srv:// SRV lookups work on networks that refuse them (querySrv ECONNREFUSED)
+require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
